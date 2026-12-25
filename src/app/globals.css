@@ -87,6 +87,10 @@ select {
   padding: 12px 14px;
 }
 
+.field::placeholder {
+  color: #8d8174;
+}
+
 .field:focus {
   outline: 2px solid rgba(212, 180, 131, 0.45);
   border-color: var(--gold);

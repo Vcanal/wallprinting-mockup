@@ -8,6 +8,7 @@ import {
   DEFAULT_WALL_BOX,
   PALETTES,
   SAMPLE_WALLS,
+  getBusiness,
   getPalette,
   getStyle,
 } from "@/lib/catalog";
@@ -57,14 +58,18 @@ export function StudioApp() {
   const logoRef = useRef<HTMLInputElement>(null);
   const placeRef = useRef<HTMLDivElement>(null);
 
+  const coffeeDefaults = getBusiness("coffee");
   const [liveAi, setLiveAi] = useState(false);
   const [wallCanvas, setWallCanvas] = useState<HTMLCanvasElement | null>(null);
   const [wallSrc, setWallSrc] = useState("");
-  const [sampleId, setSampleId] = useState<string | null>(null);
+  const [sampleId, setSampleId] = useState<string | null>("brick-coffee");
   const [businessType, setBusinessType] = useState<BusinessTypeId>("coffee");
-  const [businessName, setBusinessName] = useState("");
-  const [tagline, setTagline] = useState("");
-  const [paletteId, setPaletteId] = useState<PaletteId>("harbor");
+  const [businessName, setBusinessName] = useState(coffeeDefaults.defaultName);
+  const [tagline, setTagline] = useState(coffeeDefaults.defaultTagline);
+  const [paletteId, setPaletteId] = useState<PaletteId>(coffeeDefaults.defaultPalette);
+  const nameEditedRef = useRef(false);
+  const taglineEditedRef = useRef(false);
+  const [instantPreview, setInstantPreview] = useState(true);
   const [customAccent, setCustomAccent] = useState("#c46a45");
   const [customSecondary, setCustomSecondary] = useState("#3d6b7a");
   const [customInk, setCustomInk] = useState("#1c2430");
@@ -98,10 +103,70 @@ export function StudioApp() {
       .then((data: { liveAi?: boolean }) => setLiveAi(Boolean(data.liveAi)))
       .catch(() => setLiveAi(false));
     document.fonts.ready.then(() => setFontsReady(true));
+    void chooseSample("brick-coffee");
+    // Load the default coffee-shop wall once on first paint.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!wallCanvas || variations.length === 0 || liveAi) return;
+    if (!instantPreview || !wallCanvas || !fontsReady) return;
+    const handle = window.setTimeout(() => {
+      const seed = hashSeed(styleId, businessType, businessName, tagline, paletteId, 1);
+      const mural = paintMural({
+        styleId,
+        businessType,
+        businessName,
+        tagline,
+        palette,
+        variation: 0,
+        seed,
+        width: 1400,
+        height: 900,
+        fonts: readFonts(),
+        logo,
+        wallTone: sampleWallTone(wallCanvas, box),
+      });
+      const preview = compositeMockup(wallCanvas, mural, {
+        box,
+        scale,
+        opacity,
+        blend,
+        offsetX,
+        offsetY,
+        styleId,
+      });
+      setVariations([
+        {
+          id: `live-${seed}-${styleId}`,
+          mural,
+          preview,
+          afterSrc: canvasToJpeg(preview, 0.9),
+        },
+      ]);
+      setSelected(0);
+    }, 50);
+    return () => window.clearTimeout(handle);
+  }, [
+    instantPreview,
+    wallCanvas,
+    fontsReady,
+    styleId,
+    businessType,
+    businessName,
+    tagline,
+    palette,
+    paletteId,
+    logo,
+    box,
+    scale,
+    opacity,
+    blend,
+    offsetX,
+    offsetY,
+  ]);
+
+  useEffect(() => {
+    if (instantPreview || !wallCanvas || variations.length === 0) return;
     const next = variations.map((variation) => {
       if (!variation.mural) return variation;
       const preview = compositeMockup(wallCanvas, variation.mural, {
@@ -116,9 +181,9 @@ export function StudioApp() {
       return { ...variation, preview, afterSrc: canvasToJpeg(preview, 0.9) };
     });
     setVariations(next);
-    // Re-blend when placement controls change.
+    // Re-blend generated mockups when placement controls change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [box, scale, opacity, blend, offsetX, offsetY, wallCanvas, liveAi, styleId]);
+  }, [box, scale, opacity, blend, offsetX, offsetY, wallCanvas, instantPreview]);
 
   async function setWallFromImage(image: HTMLImageElement, nextBox: WallBox, nextSample: string | null) {
     const canvas = imageToCanvas(image, 1600);
@@ -129,15 +194,22 @@ export function StudioApp() {
     setVariations([]);
     setSelected(0);
     setError("");
+    setInstantPreview(true);
+  }
+
+  function applyBusinessDefaults(nextType: BusinessTypeId) {
+    const defaults = getBusiness(nextType);
+    setBusinessType(nextType);
+    if (!nameEditedRef.current) setBusinessName(defaults.defaultName);
+    if (!taglineEditedRef.current) setTagline(defaults.defaultTagline);
+    setInstantPreview(true);
   }
 
   async function chooseSample(id: string) {
     const sample = SAMPLE_WALLS.find((item) => item.id === id);
     if (!sample) return;
     const image = await loadImage(sample.src);
-    setBusinessType(sample.businessType);
-    setBusinessName(sample.defaultName);
-    setTagline("");
+    applyBusinessDefaults(sample.businessType);
     setPaletteId(sample.defaultPalette);
     await setWallFromImage(image, sample.box, sample.id);
   }
@@ -151,6 +223,7 @@ export function StudioApp() {
   async function onLogoFile(file: File | undefined) {
     if (!file) return;
     setLogo(await fileToImage(file));
+    setInstantPreview(true);
   }
 
   function currentMural(variation: number, seed: number) {
@@ -197,6 +270,7 @@ export function StudioApp() {
     });
     setVariations(next);
     setSelected(0);
+    setInstantPreview(false);
   }
 
   async function generateLive() {
@@ -210,8 +284,8 @@ export function StudioApp() {
     form.append("wall", blob, "wall.jpg");
     form.append("styleId", styleId);
     form.append("businessType", businessType);
-    form.append("businessName", businessName);
-    form.append("tagline", tagline);
+    form.append("businessName", businessName.trim() || getBusiness(businessType).defaultName);
+    form.append("tagline", tagline.trim() || getBusiness(businessType).defaultTagline);
     form.append("paletteId", paletteId);
     form.append("customAccent", customAccent);
     form.append("customSecondary", customSecondary);
@@ -239,6 +313,7 @@ export function StudioApp() {
     };
     setVariations((current) => [variation, ...current].slice(0, 3));
     setSelected(0);
+    setInstantPreview(false);
   }
 
   async function onGenerate() {
@@ -293,6 +368,7 @@ export function StudioApp() {
 
   const active = variations[selected];
   const style = getStyle(styleId);
+  const generateLabel = busy ? "Painting…" : liveAi ? "Generate AI Mockups" : "Generate 3 mockups";
 
   return (
     <div className="studio-shell">
@@ -383,25 +459,39 @@ export function StudioApp() {
                   type="button"
                   className="chip"
                   data-active={businessType === item.id}
-                  onClick={() => setBusinessType(item.id)}
+                  onClick={() => applyBusinessDefaults(item.id)}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
             <div className="mt-4 grid gap-3">
-              <input
-                className="field"
-                placeholder="Business name"
-                value={businessName}
-                onChange={(event) => setBusinessName(event.target.value)}
-              />
-              <input
-                className="field"
-                placeholder="Custom tagline or wall quote"
-                value={tagline}
-                onChange={(event) => setTagline(event.target.value)}
-              />
+              <label className="grid gap-1 text-sm text-[var(--muted)]">
+                Business Name
+                <input
+                  className="field"
+                  placeholder="Business name"
+                  value={businessName}
+                  onChange={(event) => {
+                    nameEditedRef.current = true;
+                    setBusinessName(event.target.value);
+                    setInstantPreview(true);
+                  }}
+                />
+              </label>
+              <label className="grid gap-1 text-sm text-[var(--muted)]">
+                Wall Quote / Tagline
+                <input
+                  className="field"
+                  placeholder="Quote or tagline for the wall"
+                  value={tagline}
+                  onChange={(event) => {
+                    taglineEditedRef.current = true;
+                    setTagline(event.target.value);
+                    setInstantPreview(true);
+                  }}
+                />
+              </label>
               <div className="flex min-w-0 flex-wrap gap-2">
                 {PALETTES.map((item) => (
                   <button
@@ -409,7 +499,10 @@ export function StudioApp() {
                     type="button"
                     className="chip flex items-center gap-2"
                     data-active={paletteId === item.id}
-                    onClick={() => setPaletteId(item.id)}
+                    onClick={() => {
+                      setPaletteId(item.id);
+                      setInstantPreview(true);
+                    }}
                   >
                     <span className="flex">
                       {[item.accent, item.secondary, item.ink].map((color, swatchIndex) => (
@@ -427,7 +520,10 @@ export function StudioApp() {
                   type="button"
                   className="chip"
                   data-active={paletteId === "custom"}
-                  onClick={() => setPaletteId("custom")}
+                  onClick={() => {
+                    setPaletteId("custom");
+                    setInstantPreview(true);
+                  }}
                 >
                   Custom brand colors
                 </button>
@@ -436,15 +532,15 @@ export function StudioApp() {
                 <div className="grid grid-cols-3 gap-2">
                   <label className="text-sm text-[var(--muted)]">
                     Accent
-                    <input className="mt-1 h-11 w-full" type="color" value={customAccent} onChange={(e) => setCustomAccent(e.target.value)} />
+                    <input className="mt-1 h-11 w-full" type="color" value={customAccent} onChange={(e) => { setCustomAccent(e.target.value); setInstantPreview(true); }} />
                   </label>
                   <label className="text-sm text-[var(--muted)]">
                     Secondary
-                    <input className="mt-1 h-11 w-full" type="color" value={customSecondary} onChange={(e) => setCustomSecondary(e.target.value)} />
+                    <input className="mt-1 h-11 w-full" type="color" value={customSecondary} onChange={(e) => { setCustomSecondary(e.target.value); setInstantPreview(true); }} />
                   </label>
                   <label className="text-sm text-[var(--muted)]">
                     Ink
-                    <input className="mt-1 h-11 w-full" type="color" value={customInk} onChange={(e) => setCustomInk(e.target.value)} />
+                    <input className="mt-1 h-11 w-full" type="color" value={customInk} onChange={(e) => { setCustomInk(e.target.value); setInstantPreview(true); }} />
                   </label>
                 </div>
               ) : null}
@@ -473,7 +569,10 @@ export function StudioApp() {
                     background: styleId === item.id ? "rgba(212,180,131,0.14)" : "transparent",
                     borderColor: styleId === item.id ? "var(--gold)" : "var(--line)",
                   }}
-                  onClick={() => setStyleId(item.id)}
+                  onClick={() => {
+                    setStyleId(item.id);
+                    setInstantPreview(true);
+                  }}
                 >
                   <strong>{item.name}</strong>
                   <span className="mt-1 block text-sm text-[var(--muted)]">{item.blurb}</span>
@@ -488,9 +587,14 @@ export function StudioApp() {
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="font-[family-name:var(--font-display)] text-2xl">Mockup</h2>
               <button className="primary-btn hidden lg:inline-flex lg:items-center" type="button" onClick={() => void onGenerate()} disabled={busy || !fontsReady}>
-                {busy ? "Painting…" : liveAi ? "Generate live mural" : "Generate 3 mockups"}
+                {generateLabel}
               </button>
             </div>
+            <p className="mb-3 text-sm text-[var(--muted)]">
+              {liveAi
+                ? "Click any art style to preview it instantly on this wall. Generate AI Mockups runs Live AI Mode for a photorealistic render."
+                : "Click any art style to preview it instantly on this wall."}
+            </p>
             {error ? <p className="mb-3 text-sm text-[#e7a090]">{error}</p> : null}
             {!wallSrc ? (
               <div className="grid min-h-64 place-items-center rounded-2xl bg-[#100e0c] text-[var(--muted)]">
@@ -577,7 +681,14 @@ export function StudioApp() {
                 >
                   Download mockup PNG
                 </button>
-                <button className="ghost-btn" type="button" onClick={() => setVariations([])}>
+                <button
+                  className="ghost-btn"
+                  type="button"
+                  onClick={() => {
+                    setInstantPreview(false);
+                    setVariations([]);
+                  }}
+                >
                   Adjust wall placement
                 </button>
               </div>
@@ -613,7 +724,7 @@ export function StudioApp() {
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--line)] bg-[#12100e]/95 p-3 backdrop-blur lg:hidden">
         <button className="primary-btn w-full" type="button" onClick={() => void onGenerate()} disabled={busy || !fontsReady}>
-          {busy ? "Painting…" : liveAi ? "Generate live mural" : "Generate 3 mockups"}
+          {generateLabel}
         </button>
       </div>
     </div>

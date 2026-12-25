@@ -10,49 +10,65 @@ export const BUSINESS_TYPES: {
   id: BusinessTypeId;
   label: string;
   short: string;
+  defaultName: string;
   defaultTagline: string;
+  defaultPalette: PaletteId;
 }[] = [
   {
     id: "coffee",
     label: "Coffee Shop & Cafe",
     short: "Cafe",
-    defaultTagline: "Stay for the second cup.",
+    defaultName: "Southie Roast Coffee",
+    defaultTagline: "Freshly Roasted Daily · Est. 2026",
+    defaultPalette: "roast",
   },
   {
     id: "restaurant",
     label: "Restaurant & Bar",
     short: "Dining",
+    defaultName: "Fort Point Table",
     defaultTagline: "Good food. Longer nights.",
+    defaultPalette: "harbor",
   },
   {
     id: "dental",
     label: "Dental & Medical Clinic",
     short: "Clinic",
+    defaultName: "Seaport Dental",
     defaultTagline: "Care that feels calm.",
+    defaultPalette: "clinic",
   },
   {
     id: "chiro",
     label: "Chiropractic & Physical Therapy",
     short: "Therapy",
+    defaultName: "West Broadway Spine",
     defaultTagline: "Move well. Live well.",
+    defaultPalette: "clinic",
   },
   {
     id: "yoga",
     label: "Yoga / Pilates / Fitness",
     short: "Studio",
+    defaultName: "Southie Yoga",
     defaultTagline: "Breathe in. Begin again.",
+    defaultPalette: "studio",
   },
   {
     id: "realestate",
     label: "Real Estate Office",
     short: "Realty",
+    defaultName: "Harbor & Main Realty",
     defaultTagline: "Find the place that feels like home.",
+    defaultPalette: "southie",
   },
   {
     id: "boutique",
     label: "Boutique / Other",
     short: "Boutique",
+    defaultName: "West Broadway Goods",
     defaultTagline: "Made for this neighborhood.",
+    defaultPalette: "ink",
   },
 ];
 
@@ -185,7 +201,7 @@ export const SAMPLE_WALLS: SampleWall[] = [
     src: "/samples/brick-coffee.jpg",
     businessType: "coffee",
     box: { x: 0.18, y: 0.08, w: 0.66, h: 0.56 },
-    defaultName: "Harbor & Main",
+    defaultName: "Southie Roast Coffee",
     defaultPalette: "roast",
   },
   {

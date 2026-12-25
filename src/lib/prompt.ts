@@ -12,8 +12,8 @@ export function buildMuralPrompt(input: {
 }) {
   const style = getStyle(input.styleId);
   const business = getBusiness(input.businessType);
-  const name = input.businessName.trim() || "the business";
-  const tagline = input.tagline.trim();
+  const name = input.businessName.trim() || business.defaultName;
+  const tagline = input.tagline.trim() || business.defaultTagline;
 
   return [
     "Edit this photograph of a real commercial interior. Paint a custom mural DIRECTLY onto the blank wall.",
@@ -22,8 +22,9 @@ export function buildMuralPrompt(input: {
     "The mural must look physically painted on the wall, following perspective, with pigment sitting in the brick, plaster, or drywall texture.",
     `Business type: ${business.label}.`,
     `Art style: ${style.name}. ${style.blurb}`,
-    `Business name to letter on the wall: "${name}".`,
-    tagline ? `Optional tagline or wall quote: "${tagline}".` : "No extra quote unless it helps the composition.",
+    `Paint this exact business name on the wall: "${name}".`,
+    `Paint this exact wall quote / tagline on the wall: "${tagline}".`,
+    "Letter the business name and quote exactly as given. Do not rewrite, translate, or invent a different name or slogan.",
     `Brand palette: ink ${input.palette.ink}, accent ${input.palette.accent}, secondary ${input.palette.secondary}, highlight ${input.palette.highlight}.`,
     input.hasLogo
       ? "A logo image is included as a second reference. Incorporate that logo faithfully into the mural without inventing a different mark."
